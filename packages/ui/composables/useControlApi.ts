@@ -1,5 +1,7 @@
 import type { ConfigPatchV1 } from '@metacubexd/config-editor'
 import type {
+  BackupScheduleInput,
+  BackupScheduleStatus,
   ControlInfo,
   GeoUpdateResult,
   KernelState,
@@ -35,29 +37,14 @@ export interface ControlConfig {
   token?: string
 }
 
-// Desktop preload bridge shape (SHARED CONTRACTS).
-interface MetacubexdBridge {
-  isDesktop?: boolean
-  control?: { base: string; token?: string }
-}
-
 export function resolveControlConfig(): ControlConfig {
-  const w =
-    typeof window !== 'undefined'
-      ? (window as unknown as {
-          metacubexd?: MetacubexdBridge
-          __METACUBEXD_CONFIG__?: { controlToken?: string }
-        })
-      : undefined
+  const w = typeof window !== 'undefined' ? window : undefined
   const bridge = w?.metacubexd?.control
   if (bridge?.base) {
     return { base: stripTrailingSlash(bridge.base), token: bridge.token }
   }
-  const origin =
-    typeof window !== 'undefined' && window.location?.origin
-      ? window.location.origin
-      : ''
-  // All-in-One server mode: the dashboard is served same-origin with the agent,
+  const origin = w?.location?.origin ? w.location.origin : ''
+  // All-in-One Server: the dashboard is served same-origin with the agent,
   // and the server injects CONTROL_TOKEN into config.js so control unlocks
   // automatically (#2074). Plain static deploys leave controlToken undefined.
   const token = w?.__METACUBEXD_CONFIG__?.controlToken || undefined
@@ -241,7 +228,13 @@ export function useControlApi() {
     // echoes the stored uiSettings for the UI to re-apply.
     webdavBackup: (body: { webdav: WebdavCredentials; uiSettings?: unknown }) =>
       client.post('backup', { json: body }).json<WebdavBackupResult>(),
-    webdavRestore: (body: { webdav: WebdavCredentials }) =>
+    getBackupSchedule: () =>
+      client.get('backup/schedule').json<BackupScheduleStatus>(),
+    setBackupSchedule: (body: BackupScheduleInput) =>
+      client
+        .put('backup/schedule', { json: body })
+        .json<BackupScheduleStatus>(),
+    webdavRestore: (body: { webdav: WebdavCredentials; filename?: string }) =>
       client.post('restore', { json: body }).json<WebdavRestoreResult>(),
 
     // TUN mode (capability-gated 'tun'). GET reflects the current sidecar/tun

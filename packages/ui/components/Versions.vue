@@ -213,6 +213,11 @@ function onBackendTooltipMouseLeave() {
   isBackendTooltipOpen.value = false
 }
 
+onBeforeUnmount(() => {
+  clearFrontendTimeouts()
+  clearBackendTimeouts()
+})
+
 // Fetch release info
 async function fetchReleaseInfo() {
   if (!actualFrontendVersion.value || !actualBackendVersion.value) return
@@ -269,8 +274,9 @@ async function handleFrontendUpgrade() {
   // confirm — same pattern as Sidebar's restartCoreConfirm.
   if (!window.confirm(t('upgradeUIConfirm'))) return
 
-  await configActions.upgradeUIAPI()
-  window.location.reload()
+  if (await configActions.upgradeUIAPI()) {
+    window.location.reload()
+  }
 }
 
 async function handleBackendUpgrade() {
@@ -279,8 +285,9 @@ async function handleBackendUpgrade() {
   // #2069: same accidental-click guard as the dashboard upgrade above.
   if (!window.confirm(t('upgradeCoreConfirm'))) return
 
-  await configActions.upgradeBackendAPI()
-  window.location.reload()
+  if (await configActions.upgradeBackendAPI()) {
+    window.location.reload()
+  }
 }
 
 // Collapsed sidebar rail: the default-collapsed sidebar previously rendered
@@ -295,7 +302,7 @@ const hasUpdate = computed(
 )
 
 const versionsTitle = computed(() => {
-  const base = `UI ${actualFrontendVersion.value} · Core ${actualBackendVersion.value}`
+  const base = `${t('panelVersionLabel')} ${actualFrontendVersion.value} · ${t('kernelVersionLabel')} ${actualBackendVersion.value}`
   return hasUpdate.value ? `${base} — ${t('pwaUpdateAvailable')}` : base
 })
 
@@ -320,14 +327,14 @@ watch(
 <template>
   <div
     v-if="!collapsed"
-    class="mx-2 grid grid-cols-1 gap-2 pt-1 md:mx-0"
-    :class="horizontal ? 'grid-cols-2 sm:grid-cols-1' : ''"
+    class="grid w-fit max-w-full grid-cols-1 gap-2 pt-1"
+    :class="horizontal ? 'grid-cols-2 sm:ml-auto sm:grid-cols-1' : 'mx-auto'"
   >
     <!-- Frontend Version -->
     <button
       ref="frontendReference"
       type="button"
-      class="btn relative btn-sm"
+      class="btn relative min-w-0 btn-sm"
       @click="handleFrontendUpgrade"
       @mouseenter="onFrontendMouseEnter"
       @mouseleave="onFrontendMouseLeave"
@@ -343,11 +350,18 @@ watch(
         <span class="col-start-1 row-start-1 h-2 w-2 rounded-full bg-info" />
       </span>
 
-      <span class="flex w-full items-center justify-center gap-2 text-xs">
-        {{ actualFrontendVersion }}
+      <span
+        class="flex w-full min-w-0 items-center justify-start gap-1.5 text-left text-xs"
+      >
+        <span
+          class="w-14 shrink-0 font-normal whitespace-nowrap text-base-content/60"
+        >
+          {{ t('panelVersionLabel') }}
+        </span>
+        <span class="truncate">{{ actualFrontendVersion }}</span>
         <span
           v-if="upgradingUI"
-          class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+          class="inline-block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent"
         />
       </span>
     </button>
@@ -386,7 +400,7 @@ watch(
     <button
       ref="backendReference"
       type="button"
-      class="btn relative btn-sm"
+      class="btn relative min-w-0 btn-sm"
       @click="handleBackendUpgrade"
       @mouseenter="onBackendMouseEnter"
       @mouseleave="onBackendMouseLeave"
@@ -402,11 +416,18 @@ watch(
         <span class="col-start-1 row-start-1 h-2 w-2 rounded-full bg-info" />
       </span>
 
-      <span class="flex w-full items-center justify-center gap-2 text-xs">
-        {{ actualBackendVersion }}
+      <span
+        class="flex w-full min-w-0 items-center justify-start gap-1.5 text-left text-xs"
+      >
+        <span
+          class="w-14 shrink-0 font-normal whitespace-nowrap text-base-content/60"
+        >
+          {{ t('kernelVersionLabel') }}
+        </span>
+        <span class="truncate">{{ actualBackendVersion }}</span>
         <span
           v-if="upgradingBackend"
-          class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+          class="inline-block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent"
         />
       </span>
     </button>
@@ -467,16 +488,3 @@ watch(
     </button>
   </div>
 </template>
-
-<style scoped>
-.version-badge {
-  border: 1px solid
-    color-mix(in oklab, var(--color-base-content) 20%, transparent);
-  background: color-mix(in oklab, var(--color-base-200) 80%, transparent);
-  color: var(--color-base-content);
-}
-
-.version-badge:hover {
-  background: color-mix(in oklab, var(--color-base-content) 10%, transparent);
-}
-</style>
